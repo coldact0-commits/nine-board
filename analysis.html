@@ -180,6 +180,25 @@ nav{gap:10px}.quiet .icon{display:none}.board-options{gap:8px}.board-foot button
 @media(max-width:820px){.recBar{margin-top:7px;padding-bottom:6px}.recBar select{min-height:32px}}
 @media(max-width:380px){.recBar{font-size:12px;gap:5px}.recBar select{font-size:12px;padding:3px}#depthStatus{font-size:11px}}
 @media(min-width:821px) and (max-height:785px){.recBar{margin-top:5px;padding:2px 0 5px}#phase{margin-top:1px}#analysis{margin:6px 0}}
+.viewChoice{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid #c7d4c6;background:#e8eee3;border-radius:9px;white-space:nowrap}
+.viewChoice button{border-radius:6px;padding:0 10px;min-height:30px;color:#52675c;font-weight:600;font-size:12px}
+.viewChoice button[aria-pressed=true]{background:var(--paper);color:var(--deep);box-shadow:0 1px 3px #35483624}
+.cell.scored .rating,.cell.scored.best .rating{display:flex;flex-flow:column;justify-content:center;align-items:center;gap:3px;white-space:nowrap;letter-spacing:-.035em;line-height:1.05}
+.cell.scored .rating.relative{background:rgba(0,133,98,var(--shade));color:#123e32}
+.cell.scored.best .rating,.cell.scored.best .rating.relative{inset:3px;background:#fff1a7;color:#153e38}
+.rating b{font-weight:750;font-size:17px;line-height:1.05}
+.rating small{font:500 10px/1.15 var(--mono);letter-spacing:-.04em;color:#364e43}
+.rating.absolute b{font-size:13px;letter-spacing:-.055em}
+@media(max-width:540px),(min-width:821px) and (max-width:980px),(min-width:821px) and (max-height:685px){
+ .rating small{display:none}.rating b{font-size:14px}.rating.absolute b{font-size:11px}
+ .cell.scored.best .rating{inset:2px;box-shadow:inset 0 0 0 1.5px var(--mine)}
+}
+@media(max-width:480px){
+ .viewChoice button{min-height:29px;font-size:11px;padding:0 7px}
+ .rating.absolute b{font-size:clamp(8px,2.57vw,11px);letter-spacing:-.07em}
+ .cell.scored.best .rating.absolute{inset:1px}
+}
+@media(max-width:360px){.viewChoice button{font-size:10.5px;padding:0 5px}.rating b{font-size:12px}}
 </style>
 </head>
 <body>
@@ -204,7 +223,10 @@ nav{gap:10px}.quiet .icon{display:none}.board-options{gap:8px}.board-foot button
 <main>
 <div class="stage">
 <div id="board" class="board" aria-label="九井棋棋盘"></div>
-<div class="board-foot"><span class="key"><i></i>可落子区域<i class="dot"></i>上一手</span><div class="board-options"><button id="showValues" aria-pressed="false">落点评分</button><button id="showCells" aria-pressed="false"><svg class="icon"><use href="#eye"/></svg><span>查看盘内棋子</span></button></div></div>
+<div class="board-foot"><span class="key" id="boardKey"><i></i>可落子区域<i class="dot"></i>上一手</span>
+<div id="viewChoice" class="viewChoice" role="group" aria-label="落点评分显示方式" hidden>
+<button id="rankView" aria-pressed="true">推荐分</button>
+<button id="rateView" aria-pressed="false">得分率 %</button></div><div class="board-options"><button id="showValues" aria-pressed="false">落点评分</button><button id="showCells" aria-pressed="false"><svg class="icon"><use href="#eye"/></svg><span>查看盘内棋子</span></button></div></div>
 </div>
 <div class="side">
 <div class="turn" aria-live="polite"><div id="mode" class="eyebrow"></div><h2 id="phase"></h2><p id="instruction"></p></div>
@@ -242,12 +264,13 @@ nav{gap:10px}.quiet .icon{display:none}.board-options{gap:8px}.board-foot button
 <ol><li>X 先手，从指定的小盘开始。在浅绿色区域点一个空格落子。</li><li>你落在小盘的哪个位置，对方就要去大盘相同位置的小盘。比如落在右上格，对方下一手就去右上小盘。</li><li>如果要去的小盘已分胜负或已满，可以自由选择任一开放的小盘。</li><li>在小盘横、竖或斜向连成三子，就能占领它。在大盘连成三个己方小盘，即刻获胜。</li><li>如果所有小盘都已关闭且大盘无人三连，按占领的小盘数判胜，数量相等为平局。</li></ol>
 <p class="dialog-note">对手使用 V7 的策略网络和价值网络，共 11,554 个参数。挑战模式每手目标搜索时间为 0.86 秒，实际搜索量取决于设备性能。提示和局势分析单独计算。</p>
 <button class="btn primary" data-close>开始下棋</button></dialog>
-<dialog id="meaning" aria-labelledby="helpTitle"><div class="dhead"><h2 id="helpTitle">怎么看预计得分率</h2><button class="close" data-close aria-label="关闭"><svg class="icon"><use href="#cross"/></svg></button></div>
+<dialog id="meaning" aria-labelledby="helpTitle"><div class="dhead"><h2 id="helpTitle">怎么看局势和推荐分</h2><button class="close" data-close aria-label="关闭"><svg class="icon"><use href="#cross"/></svg></button></div>
 <div id="rawEval" class="rawline"></div>
 <p>数字始终从你的角度计算。胜、和、负分别记 1、半、0 分。50% 表示双方接近，也可能是和局。估计值没有经过胜率校准。</p>
 <p>局势走势固定用最多 8,192 次模拟的平均值估分。默认结合前两手减小波动。局势突变时更看重当前搜索，算清胜负或和棋时立即显示结果。点击走势旁的「平滑」可切换到搜索原值。</p>
 <p>「提示」和「落点评分」共用推荐深度。快速、深入和极限三档的模拟上限分别为 8,192、65,536 和 262,144 次。前两手使用 V7 预先计算的结果。之后先显示快速结果，深搜完成时同步更新全部格子和推荐。深搜已算清的胜、和、负会立即更新走势。</p>
-<p>格内数字是各着的预计得分率，取整到 1% 至 99%。已算清的着法显示胜、和或负，访问不足 16 次显示圆点。框选的落点与「提示」一致。V7 优先选择能赢的着法，未算清时主要参考搜索访问次数。</p>
+<p><b>推荐分</b>用于比较同一局面的选择。取每个未算清落点的访问次数，除以这些落点中最多的访问次数，开平方后乘 100 并取整。100 分表示搜索最集中，不代表必胜。已算清的着法显示胜、和或负，访问不足 16 次显示圆点。</p>
+<p>点棋盘下的<b>「得分率 %」</b>可查看各着的预计得分率。保留两位小数方便比较，微小差距可能来自搜索波动。V7 优先选择能赢的着法，未算清时主要参考访问次数，所以框选落点的估分可能低于其他选项。</p>
 <p>拖动曲线逐手回看。上半区对你有利，下半区对 AI 有利。终局按实际结果计分。</p>
 <button class="btn primary" data-close>返回棋局</button></dialog>
 <dialog id="copyDialog"><div class="dhead"><h2>棋谱</h2><button class="close" data-close aria-label="关闭"><svg class="icon"><use href="#cross"/></svg></button></div><textarea style="width:100%;height:200px" readonly id="record"></textarea></dialog>
@@ -1107,6 +1130,7 @@ const label=m=>names[m/9|0]+'盘 · '+names[m%9]+'格';
 const legacyKey=location.pathname.endsWith('/analysis.html')?'nine-board-4.1-analysis-1':'nine-board-4.1-1';
 const storeKey=legacyKey.replace('4.1','v7');
 let states,history,who,mode,opening,step,hint=-1,thinking='',engine,workerURL,mainSearch,epoch=0,timer,notifyTimer,failed=false;
+let rawCells=false;
 let reports=[],points=[],job=null,showValues=false,smooth=true,showPanel=true;
 let boards=[],cells=[],claims=[];
 function toast(s){
@@ -1117,7 +1141,7 @@ function save(){
  // Store the small summary for historical positions only. On reload the live
  // position is searched afresh so suggestions never come from unvalidated data.
  try{localStorage.setItem(storeKey,JSON.stringify({
-  who,opening,mode,history:history.map(h=>h.m),smooth,showPanel,depth,
+  who,opening,mode,history:history.map(h=>h.m),smooth,showPanel,depth,rawCells,
   limit:LIMIT,samples:points.slice(0,history.length).map((p,i)=>{
    const r=memo.get(states[i])?.final??reports[i];
    return p&&r?[p.v,p.exact,r.iterations,r.move]:null
@@ -1248,22 +1272,40 @@ function assess(s,v,p){
 function candidate(c){
  if(c.proven!==2)return c.proven===0?'和':c.proven>0?'胜':'负';
  if(c.value==null||c.visits<16)return '·';
- return String(Math.max(1,Math.min(99,Math.round(clamp(c.value)))));
+ return clamp(c.value).toFixed(2);
+}
+function preference(c,r){
+ // Relative search effort, not a probability. Solved moves always use their
+ // exact outcome and are removed from the denominator of the remaining set.
+ if(c.proven!==2||c.value==null||c.visits<16)return null;
+ const peak=r.candidates.reduce((best,x)=>x.proven===2?Math.max(best,x.visits):best,1);
+ return Math.round(100*Math.sqrt(c.visits/peak));
 }
 function paintCandidates(s){
  const r=visibleReport();
- if(!showValues||!showPanel||s.result!==-1||s.turn!==who||step!==history.length||failed||!r?.candidates)return;
+ const active=showValues&&showPanel&&s.result===-1&&step===history.length&&s.turn===who&&!failed;
+ el('boardKey').hidden=active;
+ el('viewChoice').hidden=!active;
+ el('rankView').setAttribute('aria-pressed',String(!rawCells));
+ el('rateView').setAttribute('aria-pressed',String(rawCells));
+ if(!active||!r?.candidates)return;
  for(const c of r.candidates){
-  const cell=cells[c.m],top=c.m===r.move,word=candidate(c);
-  const info=word==='·'?'搜索样本不足':c.proven===2?'预计得分率约 '+word+'%':'已算清 · '+word;
+  const cell=cells[c.m],top=c.m===r.move,word=candidate(c),score=preference(c,r);
+  const info=word==='·'?'搜索样本不足':score===null?'已算清 · '+word:'推荐分 '+score+' · 预计得分率 '+word+'%';
   cell.classList.add('scored');
   if(top)cell.classList.add('best');
-  const tone=word==='·'?'muted':c.value>.05?'good':c.value<-.05?'bad':'';
-  cell.innerHTML='<span class="rating '+tone+'">'+word+'</span>';
+  const tone=word==='·'?'muted':score!==null?rawCells?'absolute':'relative':c.proven>0?'good':c.proven<0?'bad':'';
+  const big=rawCells||score===null?word:String(score);
+  const small=rawCells||score===null?'':'<small>'+word+'%</small>';
+  const alpha=rawCells||score===null?0:.34*score/100;
+  cell.style.setProperty('--shade',String(alpha));
+  cell.innerHTML='<span class="rating '+tone+'"><b>'+big+'</b>'+small+'</span>';
   cell.setAttribute('aria-label',label(c.m)+' · '+info+(top?' · V7 推荐':'')+' · 可落子');
-  cell.title=fmt(r.iterations)+' 次模拟 · '+(top?'V7 推荐 · ':'')+info+(c.visits?' · '+c.visits+' 次访问':'');
+  cell.title=fmt(r.iterations)+' 次模拟 · '+(top?'V7 推荐 · ':'')+info+(c.visits?' · '+fmt(c.visits)+' 次访问':'');
  }
 }
+el('rankView').onclick=()=>{rawCells=false;save();render()};
+el('rateView').onclick=()=>{rawCells=true;save();render()};
 function plotTrend(){
  const n=history.length,mid=36;
  const x=i=>(7+306*i/Math.max(n,1)).toFixed(2),y=v=>(mid-30*v).toFixed(2);
@@ -1377,11 +1419,11 @@ function render(){
  el('share').disabled=!history.length;
  const r=visibleReport(), selected=r?.candidates?.find(c=>c.m===r.move);
  const recommendation=selected?(selected.proven!==2?'已算清 · '+candidate(selected):
-   selected.visits<16?'该落点样本较少':'约 '+candidate(selected)+'% · 访问 '+fmt(selected.visits)+' 次'):'';
+   selected.visits<16?'该落点样本较少':preference(selected,r)+' 分 · 得分率 '+candidate(selected)+'%'):'';
  el('analysis').textContent=review?(last?sym(1-s.turn)+' · '+label(lastM):'首盘 '+opening+' · '+names[START_BOARDS[opening-1]]):
   failed?'计算暂停，点击「重试」可继续。':
   thinking==='hint'?'正在分析推荐落点…':hint>=0?'V7 推荐 · '+recommendation:
-  showPanel&&showValues&&player&&!over?(selected?'框选 V7 推荐 · 数字为得分率（%）· 点表示样本少':'正在分析各个落点…'):
+  showPanel&&showValues&&player&&!over?(selected?(rawCells?'格内为预计得分率（%） · 框选 V7 推荐':'推荐分越高，搜索越集中 · 满分 100，非胜率'):'正在分析各个落点…'):
   !last?'点击「提示」，查看 V7 推荐的落点。':
   (1-s.turn===who?'你':'AI')+' · '+label(lastM)+(last.stats?(last.stats.iterations?' · '+last.stats.iterations.toLocaleString('zh-CN')+' 次搜索':' · 直接落子'):'');
 }
@@ -1510,6 +1552,7 @@ function resetGame(p,l,o,list=[],cache=null){
   states.push(play(copyState(states[step]),m));history.push({m});step++;
  }
  if(cache){
+  rawCells=cache.rawCells===true;
   if(depths.includes(cache.depth))depth=cache.depth;
   smooth=cache.smooth!==false;showPanel=cache.showPanel!==false;
   if(cache.limit===LIMIT&&Array.isArray(cache.samples)){
